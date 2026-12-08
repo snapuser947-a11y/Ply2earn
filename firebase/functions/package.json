@@ -1,0 +1,17 @@
+{
+  "name": "play2earn-functions",
+  "version": "1.0.0",
+  "description": "Firebase Cloud Functions backend for Play2Earn (AdMob SSV, atomic wallet ledger, anti-cheat game rewards, UPI withdrawals, FCM, and admin claims)",
+  "main": "index.js",
+  "engines": {
+    "node": "20"
+  },
+  "scripts": {
+    "serve": "firebase emulators:start --only functions,firestore",
+    "deploy": "firebase deploy --only functions,firestore"
+  },
+  "dependencies": {
+    "firebase-admin": "^12.6.0",
+    "firebase-functions": "^6.0.1"
+  }
+}

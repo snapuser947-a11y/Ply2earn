@@ -1,0 +1,255 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Security Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (request.auth.token.email_verified == true && request.auth.token.email == 'snapuser947@gmail.com')
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    // --- Entity Validation Helpers ---
+    function isValidUser(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.coins is int && data.coins >= 0 && data.coins <= 10000000 &&
+             data.totalEarnedCoins is int && data.totalEarnedCoins >= 0 && data.totalEarnedCoins <= 100000000 &&
+             data.dailyCoinsEarned is int && data.dailyCoinsEarned >= 0 && data.dailyCoinsEarned <= 100000 &&
+             data.dailyAdsWatched is int && data.dailyAdsWatched >= 0 && data.dailyAdsWatched <= 500 &&
+             data.streakDays is int && data.streakDays >= 0 && data.streakDays <= 3650 &&
+             (!('lastDailyClaimDate' in data) || (data.lastDailyClaimDate is string && data.lastDailyClaimDate.size() <= 20)) &&
+             (!('lastAdWatchedAt' in data) || (data.lastAdWatchedAt is timestamp && data.lastAdWatchedAt <= request.time)) &&
+             data.referralCode is string && data.referralCode.size() >= 4 && data.referralCode.size() <= 20 &&
+             (!('referredBy' in data) || (data.referredBy is string && data.referredBy.size() <= 128)) &&
+             data.accountStatus in ['ACTIVE', 'SUSPENDED'] &&
+             (!('fcmToken' in data) || (data.fcmToken is string && data.fcmToken.size() <= 512)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidWallet(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.totalCoins is int && data.totalCoins >= 0 &&
+             data.availableCoins is int && data.availableCoins >= 0 &&
+             data.lockedCoins is int && data.lockedCoins >= 0 &&
+             data.redeemedCoins is int && data.redeemedCoins >= 0 &&
+             (data.redeemableInr is int || data.redeemableInr is float) && data.redeemableInr >= 0 &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGame(data) {
+      return data.gameId is string && data.gameId.size() >= 2 && data.gameId.size() <= 60 &&
+             data.title is string && data.title.size() >= 2 && data.title.size() <= 60 &&
+             data.category is string && data.category.size() >= 2 && data.category.size() <= 40 &&
+             data.maxRewardCoins is int && data.maxRewardCoins >= 0 && data.maxRewardCoins <= 1000 &&
+             data.dailyPlayLimit is int && data.dailyPlayLimit >= 1 && data.dailyPlayLimit <= 500 &&
+             data.enabled is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidGameHistory(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.gameId in ['quiz_challenge', 'number_guessing', 'memory_match', 'spin_wheel', 'scratch_card', 'bubble_shooter'] &&
+             data.gameTitle is string && data.gameTitle.size() >= 2 && data.gameTitle.size() <= 60 &&
+             data.score is int && data.score >= 0 && data.score <= 100000 &&
+             data.durationMs is int && data.durationMs >= 1000 && data.durationMs <= 3600000 &&
+             data.sessionToken is string && data.sessionToken.size() >= 8 && data.sessionToken.size() <= 128 &&
+             data.coinsAwarded is int && data.coinsAwarded >= 0 && data.coinsAwarded <= 1000 &&
+             data.status in ['PENDING_VERIFICATION', 'VERIFIED', 'REJECTED'] &&
+             data.createdAt is timestamp && data.createdAt <= request.time;
+    }
+
+    function isValidWithdrawal(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.upiId is string && data.upiId.size() >= 5 && data.upiId.size() <= 120 &&
+             (data.amountInr is int || data.amountInr is float) && data.amountInr >= 50 && data.amountInr <= 50000 &&
+             data.coinsDebited is int && data.coinsDebited >= 5000 &&
+             data.status in ['PENDING', 'APPROVED', 'PROCESSING', 'PAID', 'REJECTED'] &&
+             (!('payoutReference' in data) || (data.payoutReference is string && data.payoutReference.size() <= 120)) &&
+             (!('adminNote' in data) || (data.adminNote is string && data.adminNote.size() <= 240)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidAppConfig(data) {
+      return data.minWithdrawalInr is int && data.minWithdrawalInr >= 10 && data.minWithdrawalInr <= 10000 &&
+             data.coinsPerInr is int && data.coinsPerInr >= 10 && data.coinsPerInr <= 10000 &&
+             data.adRewardCoins is int && data.adRewardCoins >= 1 && data.adRewardCoins <= 500 &&
+             data.dailyAdLimit is int && data.dailyAdLimit >= 1 && data.dailyAdLimit <= 200 &&
+             data.adCooldownSeconds is int && data.adCooldownSeconds >= 10 && data.adCooldownSeconds <= 3600 &&
+             data.dailyGameCoinLimit is int && data.dailyGameCoinLimit >= 10 && data.dailyGameCoinLimit <= 10000 &&
+             data.maintenanceMode is bool &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId) || isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      // Users can initialize their own profile with zero coins and ACTIVE status only
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUser(incoming()) &&
+                       incoming().userId == userId &&
+                       incoming().coins == 0 &&
+                       incoming().totalEarnedCoins == 0 &&
+                       incoming().dailyCoinsEarned == 0 &&
+                       incoming().dailyAdsWatched == 0 &&
+                       incoming().streakDays == 0 &&
+                       incoming().accountStatus == 'ACTIVE' &&
+                       incoming().keys().hasAll(['userId', 'name', 'email', 'coins', 'totalEarnedCoins', 'dailyCoinsEarned', 'dailyAdsWatched', 'streakDays', 'referralCode', 'accountStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'name', 'email', 'photoUrl', 'coins', 'totalEarnedCoins', 'dailyCoinsEarned', 'dailyAdsWatched', 'streakDays', 'lastDailyClaimDate', 'lastAdWatchedAt', 'referralCode', 'referredBy', 'accountStatus', 'fcmToken', 'createdAt', 'updatedAt']);
+
+      // Users can only edit safe profile metadata; balances & status are strictly server/admin controlled
+      allow update: if isValidUser(incoming()) && (
+        (isAdmin() &&
+         incoming().userId == existing().userId &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['accountStatus', 'updatedAt'])) ||
+        (isOwner(userId) &&
+         incoming().userId == existing().userId &&
+         incoming().email == existing().email &&
+         incoming().coins == existing().coins &&
+         incoming().totalEarnedCoins == existing().totalEarnedCoins &&
+         incoming().dailyCoinsEarned == existing().dailyCoinsEarned &&
+         incoming().dailyAdsWatched == existing().dailyAdsWatched &&
+         incoming().streakDays == existing().streakDays &&
+         incoming().referralCode == existing().referralCode &&
+         incoming().accountStatus == existing().accountStatus &&
+         incoming().createdAt == existing().createdAt &&
+         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'photoUrl', 'fcmToken', 'updatedAt']))
+      );
+
+      allow delete: if false;
+    }
+
+    match /wallets/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidWallet(incoming()) &&
+                       incoming().userId == userId &&
+                       incoming().totalCoins == 0 &&
+                       incoming().availableCoins == 0 &&
+                       incoming().lockedCoins == 0 &&
+                       incoming().redeemedCoins == 0 &&
+                       incoming().redeemableInr == 0 &&
+                       incoming().keys().hasAll(['userId', 'totalCoins', 'availableCoins', 'lockedCoins', 'redeemedCoins', 'redeemableInr', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['userId', 'totalCoins', 'availableCoins', 'lockedCoins', 'redeemedCoins', 'redeemableInr', 'updatedAt']);
+
+      allow update, delete: if false;
+    }
+
+    match /transactions/{transactionId} {
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /games/{gameId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(gameId) && isValidGame(incoming());
+      allow update: if isAdmin() && isValidId(gameId) && isValidGame(incoming());
+      allow delete: if false;
+    }
+
+    match /game_history/{historyId} {
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+
+      // Client may record a play attempt awaiting Cloud Function verification, never self-awarding coins
+      allow create: if isSignedIn() &&
+                       isValidId(historyId) &&
+                       isValidGameHistory(incoming()) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().coinsAwarded == 0 &&
+                       incoming().status == 'PENDING_VERIFICATION' &&
+                       incoming().keys().hasAll(['userId', 'gameId', 'gameTitle', 'score', 'durationMs', 'sessionToken', 'coinsAwarded', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['userId', 'gameId', 'gameTitle', 'score', 'durationMs', 'sessionToken', 'coinsAwarded', 'status', 'createdAt']);
+
+      allow update, delete: if false;
+    }
+
+    match /ad_rewards/{adRewardId} {
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /withdrawals/{withdrawalId} {
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, delete: if false;
+
+      // Admin can transition non-terminal withdrawal requests (Cloud Functions recommended for atomic refunds)
+      allow update: if isAdmin() &&
+                       isValidId(withdrawalId) &&
+                       isValidWithdrawal(incoming()) &&
+                       existing().status in ['PENDING', 'APPROVED', 'PROCESSING'] &&
+                       incoming().userId == existing().userId &&
+                       incoming().upiId == existing().upiId &&
+                       incoming().amountInr == existing().amountInr &&
+                       incoming().coinsDebited == existing().coinsDebited &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status', 'payoutReference', 'adminNote', 'updatedAt']);
+    }
+
+    match /referrals/{referralId} {
+      allow get: if isSignedIn() && (existing().referrerUid == request.auth.uid || existing().referredUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.referrerUid == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /daily_rewards/{claimId} {
+      allow get: if isSignedIn() && (existing().userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
+    match /app_config/{configId} {
+      allow get, list: if isSignedIn();
+      allow create: if isAdmin() && isValidId(configId) && isValidAppConfig(incoming());
+      allow update: if isAdmin() && isValidId(configId) && isValidAppConfig(incoming());
+      allow delete: if false;
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "name": "Play2Earn",
+  "description": "Skill-based Android gaming and rewards application with Firebase backend, mini-games, wallet, rewarded ads, and UPI withdrawal management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

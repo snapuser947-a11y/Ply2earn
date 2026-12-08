@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Play2Earn</string>
+    <string name="tagline">Skill Gaming &amp; Verified Rewards</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_games">Games</string>
+    <string name="nav_wallet">Wallet</string>
+    <string name="nav_rewards">Rewards</string>
+    <string name="nav_profile">Profile</string>
+    <string name="watch_ad_earn">Watch Ad &amp; Earn +10 Coins</string>
+    <string name="min_withdrawal_note">Minimum withdrawal is ₹50 (5,000 Coins). 1,000 Coins = ₹10.</string>
+    <string name="error_invalid_upi">Enter a valid UPI ID (e.g., player@upi).</string>
+    <string name="error_backend_not_deployed">Cloud Functions backend URL not configured. Deploy firebase/functions and set CLOUD_FUNCTIONS_BASE_URL in Secrets.</string>
+    <string name="fcm_channel_id">play2earn_rewards_channel</string>
+    <string name="fcm_channel_name">Rewards &amp; Payout Updates</string>
+</resources>

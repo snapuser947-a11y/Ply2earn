@@ -1,0 +1,212 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Play2Earn user account profile and non-editable server-managed reward counters.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Firebase Auth UID matching document ID." },
+        "name": { "type": "string", "description": "Display name." },
+        "email": { "type": "string", "description": "Verified user email." },
+        "photoUrl": { "type": "string", "description": "Optional avatar URL." },
+        "coins": { "type": "integer", "description": "Available coin balance (server-managed)." },
+        "totalEarnedCoins": { "type": "integer", "description": "Lifetime earned coins (server-managed)." },
+        "dailyCoinsEarned": { "type": "integer", "description": "Coins earned today." },
+        "dailyAdsWatched": { "type": "integer", "description": "Rewarded ads watched today." },
+        "streakDays": { "type": "integer", "description": "Daily check-in streak count." },
+        "lastDailyClaimDate": { "type": "string", "description": "Last daily reward claim date YYYY-MM-DD." },
+        "lastAdWatchedAt": { "type": "string", "format": "date-time", "description": "Last SSV ad reward timestamp." },
+        "referralCode": { "type": "string", "description": "Unique user referral code." },
+        "referredBy": { "type": "string", "description": "Optional referrer UID." },
+        "accountStatus": { "type": "string", "enum": ["ACTIVE", "SUSPENDED"], "description": "Account status." },
+        "fcmToken": { "type": "string", "description": "Firebase Cloud Messaging device token." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "name", "email", "coins", "totalEarnedCoins", "dailyCoinsEarned", "dailyAdsWatched", "streakDays", "referralCode", "accountStatus", "createdAt", "updatedAt"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Atomic server-managed coin and INR redeemable wallet per user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "totalCoins": { "type": "integer" },
+        "availableCoins": { "type": "integer" },
+        "lockedCoins": { "type": "integer" },
+        "redeemedCoins": { "type": "integer" },
+        "redeemableInr": { "type": "number" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "totalCoins", "availableCoins", "lockedCoins", "redeemedCoins", "redeemableInr", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable server-recorded ledger transaction.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "type": { "type": "string", "enum": ["GAME_REWARD", "AD_REWARD", "DAILY_REWARD", "REFERRAL_BONUS", "WITHDRAWAL_DEBIT", "WITHDRAWAL_REFUND"] },
+        "amountCoins": { "type": "integer" },
+        "direction": { "type": "string", "enum": ["CREDIT", "DEBIT"] },
+        "status": { "type": "string", "enum": ["COMPLETED", "PENDING", "REJECTED"] },
+        "referenceId": { "type": "string" },
+        "description": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "type", "amountCoins", "direction", "status", "referenceId", "description", "createdAt"]
+    },
+    "GameCatalogItem": {
+      "title": "GameCatalogItem",
+      "description": "Skill-based mini-game configuration.",
+      "type": "object",
+      "properties": {
+        "gameId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "maxRewardCoins": { "type": "integer" },
+        "dailyPlayLimit": { "type": "integer" },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["gameId", "title", "category", "maxRewardCoins", "dailyPlayLimit", "enabled", "updatedAt"]
+    },
+    "GameHistory": {
+      "title": "GameHistory",
+      "description": "Anti-cheat verified play session record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "gameId": { "type": "string", "enum": ["quiz_challenge", "number_guessing", "memory_match", "spin_wheel", "scratch_card", "bubble_shooter"] },
+        "gameTitle": { "type": "string" },
+        "score": { "type": "integer" },
+        "durationMs": { "type": "integer" },
+        "sessionToken": { "type": "string" },
+        "coinsAwarded": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING_VERIFICATION", "VERIFIED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "gameId", "gameTitle", "score", "durationMs", "sessionToken", "coinsAwarded", "status", "createdAt"]
+    },
+    "AdReward": {
+      "title": "AdReward",
+      "description": "AdMob SSV verified ad reward record.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "transactionId": { "type": "string" },
+        "adUnitId": { "type": "string" },
+        "rewardAmount": { "type": "integer" },
+        "rewardItem": { "type": "string" },
+        "ssvVerified": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "transactionId", "adUnitId", "rewardAmount", "rewardItem", "ssvVerified", "createdAt"]
+    },
+    "WithdrawalRequest": {
+      "title": "WithdrawalRequest",
+      "description": "UPI withdrawal request lifecycle.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "upiId": { "type": "string" },
+        "amountInr": { "type": "number" },
+        "coinsDebited": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "PROCESSING", "PAID", "REJECTED"] },
+        "payoutReference": { "type": "string" },
+        "adminNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "upiId", "amountInr", "coinsDebited", "status", "createdAt", "updatedAt"]
+    },
+    "ReferralRecord": {
+      "title": "ReferralRecord",
+      "description": "Referral attribution record.",
+      "type": "object",
+      "properties": {
+        "referrerUid": { "type": "string" },
+        "referredUid": { "type": "string" },
+        "referralCode": { "type": "string" },
+        "bonusCoins": { "type": "integer" },
+        "status": { "type": "string", "enum": ["PENDING", "CREDITED"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["referrerUid", "referredUid", "referralCode", "bonusCoins", "status", "createdAt"]
+    },
+    "DailyRewardClaim": {
+      "title": "DailyRewardClaim",
+      "description": "Daily 5-coin bonus check-in claim (server UTC date enforced).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "rewardDate": { "type": "string" },
+        "claimDate": { "type": "string" },
+        "streakDay": { "type": "integer" },
+        "coinsAwarded": { "type": "integer" },
+        "transactionId": { "type": "string" },
+        "claimedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "rewardDate", "coinsAwarded", "claimedAt", "transactionId"]
+    },
+    "AppConfig": {
+      "title": "AppConfig",
+      "description": "Global limits, conversion rates, and maintenance toggles.",
+      "type": "object",
+      "properties": {
+        "minWithdrawalInr": { "type": "integer" },
+        "coinsPerInr": { "type": "integer" },
+        "adRewardCoins": { "type": "integer" },
+        "dailyAdLimit": { "type": "integer" },
+        "adCooldownSeconds": { "type": "integer" },
+        "dailyGameCoinLimit": { "type": "integer" },
+        "maintenanceMode": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["minWithdrawalInr", "coinsPerInr", "adRewardCoins", "dailyAdLimit", "adCooldownSeconds", "dailyGameCoinLimit", "maintenanceMode", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user account document isolated to owner or admin."
+    },
+    "/wallets/{userId}": {
+      "schema": { "$ref": "#/entities/Wallet" },
+      "description": "Per-user coin and INR redeemable wallet."
+    },
+    "/transactions/{transactionId}": {
+      "schema": { "$ref": "#/entities/WalletTransaction" },
+      "description": "Server-written coin credit/debit ledger."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameCatalogItem" },
+      "description": "Skill-based mini-game catalog."
+    },
+    "/game_history/{historyId}": {
+      "schema": { "$ref": "#/entities/GameHistory" },
+      "description": "Play session history with anti-cheat verification status."
+    },
+    "/ad_rewards/{adRewardId}": {
+      "schema": { "$ref": "#/entities/AdReward" },
+      "description": "AdMob SSV verified reward records."
+    },
+    "/withdrawals/{withdrawalId}": {
+      "schema": { "$ref": "#/entities/WithdrawalRequest" },
+      "description": "UPI withdrawal requests and admin payout statuses."
+    },
+    "/referrals/{referralId}": {
+      "schema": { "$ref": "#/entities/ReferralRecord" },
+      "description": "Referral attribution records."
+    },
+    "/daily_rewards/{claimId}": {
+      "schema": { "$ref": "#/entities/DailyRewardClaim" },
+      "description": "Daily streak check-in records."
+    },
+    "/app_config/{configId}": {
+      "schema": { "$ref": "#/entities/AppConfig" },
+      "description": "Global application reward limits and conversion config."
+    }
+  }
+}
